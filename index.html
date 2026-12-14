@@ -215,6 +215,81 @@ button {
     font-style: italic;
 }
 
+/* RANT */
+.rant-container {
+    max-width: 850px;
+    margin: 30px auto;
+}
+
+.rant-note {
+    background: white;
+    padding: 35px;
+    border-radius: 25px;
+    box-shadow: 0 8px 30px #8654a51c;
+}
+
+.rant-note h2 {
+    color: #8751b1;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+.rant-note > p {
+    color: #9273aa;
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+#rantEditor {
+    width: 100%;
+    min-height: 320px;
+    resize: vertical;
+    border: 1px solid #dfc9f2;
+    border-radius: 15px;
+    padding: 18px;
+    font-family: Georgia, serif;
+    font-size: 16px;
+    line-height: 1.8;
+    color: #593775;
+    background: #fdfaff;
+    outline: none;
+}
+
+#rantEditor:focus {
+    border-color: #8751b1;
+    box-shadow: 0 0 0 3px #8751b122;
+}
+
+.rant-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+}
+
+.rant-save-button {
+    background: #8751b1;
+    color: white;
+    border: none;
+    padding: 13px 28px;
+    border-radius: 25px;
+    font-size: 15px;
+}
+
+.rant-save-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+#rantStatus {
+    min-height: 24px;
+    margin-top: 15px;
+    text-align: center;
+    color: #795695;
+    font-size: 14px;
+}
+
 /* MEMORIES */
 .memory-container {
     max-width: 950px;
@@ -316,6 +391,14 @@ footer {
         padding: 25px;
     }
 
+    .rant-note {
+        padding: 22px;
+    }
+
+    #rantEditor {
+        min-height: 260px;
+    }
+
     .page-title {
         font-size: 29px;
     }
@@ -388,6 +471,13 @@ footer {
                 <button onclick="showPage('messagePage')">
                     <span>💌</span>
                     A SPECIAL MESSAGE FOR YOU
+                </button>
+            </div>
+
+            <div class="choice-card">
+                <button onclick="showPage('rantPage')">
+                    <span>📝</span>
+                    RANT
                 </button>
             </div>
 
@@ -515,6 +605,42 @@ footer {
 </div>
 
 
+<!-- RANT -->
+
+<div id="rantPage" class="page">
+
+    <button class="back-button" onclick="showPage('choicesPage')">
+        ← Back to Choices
+    </button>
+
+    <h1 class="page-title">RANT 📝</h1>
+
+    <div class="rant-container">
+        <div class="rant-note">
+            <h2>My Little Rant Space 💜</h2>
+            <p>A place to write everything you want to say. Your thoughts are welcome here.</p>
+
+            <textarea
+                id="rantEditor"
+                placeholder="Dear diary...&#10;&#10;Write whatever is on your mind."
+                aria-label="Your shared rant journal"
+            ></textarea>
+
+            <div class="rant-actions">
+                <button class="rant-save-button" id="saveRantButton" onclick="saveRant()">
+                    SAVE RANT 💜
+                </button>
+            </div>
+
+            <p id="rantStatus" role="status" aria-live="polite">
+                Your shared rant will appear here when loaded.
+            </p>
+        </div>
+    </div>
+
+</div>
+
+
 <!-- OUR MEMORIES -->
 
 <div id="memoriesPage" class="page">
@@ -596,7 +722,74 @@ function showPage(pageId) {
     if (pageId === "memoriesPage") {
         loadPhotos();
     }
+
+    if (pageId === "rantPage") {
+        loadRant();
+    }
 }
+
+// SHARED RANT JOURNAL
+const RANT_TABLE = "shared_rant";
+const RANT_ROW_ID = 1;
+
+function setRantStatus(message) {
+    document.getElementById("rantStatus").textContent = message;
+}
+
+async function loadRant() {
+    const editor = document.getElementById("rantEditor");
+    const saveButton = document.getElementById("saveRantButton");
+
+    editor.disabled = true;
+    saveButton.disabled = true;
+    setRantStatus("Loading your shared rant...");
+
+    const { data, error } = await supabaseClient
+        .from(RANT_TABLE)
+        .select("content")
+        .eq("id", RANT_ROW_ID)
+        .maybeSingle();
+
+    if (error) {
+        console.error("Could not load rant:", error);
+        setRantStatus("Couldn't load the rant. Please check the Supabase table and policies.");
+    } else {
+        editor.value = data ? (data.content || "") : "";
+        setRantStatus(data ? "Your shared rant is loaded. 💜" : "No rant saved yet. Start writing!");
+    }
+
+    editor.disabled = false;
+    saveButton.disabled = false;
+}
+
+async function saveRant() {
+    const editor = document.getElementById("rantEditor");
+    const saveButton = document.getElementById("saveRantButton");
+    const content = editor.value;
+
+    saveButton.disabled = true;
+    setRantStatus("Saving your rant...");
+
+    const { error } = await supabaseClient
+        .from(RANT_TABLE)
+        .upsert({
+            id: RANT_ROW_ID,
+            content: content,
+            updated_at: new Date().toISOString()
+        }, {
+            onConflict: "id"
+        });
+
+    if (error) {
+        console.error("Could not save rant:", error);
+        setRantStatus("Couldn't save your rant. Please check the Supabase table and policies.");
+    } else {
+        setRantStatus("Your rant has been saved! You can open and edit it on another device. 💜");
+    }
+
+    saveButton.disabled = false;
+}
+
 
 // SHOW A STATUS MESSAGE
 function setUploadStatus(message) {
